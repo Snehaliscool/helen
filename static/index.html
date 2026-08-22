@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HELEN — Vision Assistant</title>
+
+<style>
+    :root {
+        color-scheme: dark;
+        --bg: #111315;
+        --panel: #191c1f;
+        --panel2: #202428;
+        --text: #f2f4f5;
+        --muted: #9aa3aa;
+        --accent: #8fe3b0;
+        --danger: #ff7676;
+        --shadow1: rgba(0,0,0,.55);
+        --shadow2: rgba(255,255,255,.035);
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+        display: flex;
+        justify-content: center;
+        padding: 28px;
+    }
+
+    .app {
+        width: min(1100px, 100%);
+    }
+
+    header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .logo {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        background: var(--panel);
+        display: grid;
+        place-items: center;
+        box-shadow:
+            7px 7px 16px var(--shadow1),
+            -5px -5px 14px var(--shadow2);
+        font-size: 20px;
+    }
+
+    h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -.02em;
+    }
+
+    .subtitle {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 3px;
+    }
+
+    .status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+    }
+
+    .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--danger);
+        box-shadow: 0 0 12px currentColor;
+    }
+
+    .dot.ok {
+        background: var(--accent);
+    }
+
+    .camera-card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px;
+        background: #0a0b0c;
+        box-shadow:
+            inset 6px 6px 14px var(--shadow1),
+            inset -4px -4px 12px var(--shadow2),
+            12px 12px 30px var(--shadow1),
+            -8px -8px 24px var(--shadow2);
+        aspect-ratio: 16 / 9;
+    }
+
+    .analyzed-frame-wrap {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 27%;
+        max-width: 220px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #0a0b0c;
+        box-shadow:
+            inset 3px 3px 8px var(--shadow1),
+            inset -2px -2px 6px var(--shadow2),
+            0 0 0 1.5px rgba(143, 227, 176, .55),
+            0 6px 16px var(--shadow1);
+    }
+
+    .analyzed-frame {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity .15s ease;
+    }
+
+    .analyzed-frame.visible {
+        opacity: 1;
+    }
+
+    .analyzed-age {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 650;
+        color: var(--text);
+        background: rgba(0,0,0,.65);
+        text-align: center;
+    }
+
+    video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transform: scaleX(-1);
+        background: #050505;
+    }
+
+    .camera-overlay {
+        position: absolute;
+        inset: auto 0 0 0;
+        padding: 22px;
+        background: linear-gradient(
+            transparent,
+            rgba(0,0,0,.82)
+        );
+    }
+
+    .result {
+        min-height: 65px;
+        font-size: clamp(18px, 2.4vw, 30px);
+        line-height: 1.25;
+        font-weight: 650;
+        white-space: pre-wrap;
+    }
+
+    .meta {
+        margin-top: 8px;
+        color: #b5bec4;
+        font-size: 12px;
+    }
+
+    .controls {
+        display: flex;
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    button {
+        border: 0;
+        border-radius: 14px;
+        padding: 13px 20px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        color: #101312;
+        background: var(--accent);
+        box-shadow:
+            7px 7px 15px var(--shadow1),
+            -5px -5px 14px var(--shadow2);
+        transition: box-shadow .12s ease, transform .12s ease;
+    }
+
+    button.secondary {
+        background: var(--panel);
+        color: var(--text);
+    }
+
+    button:active:not(:disabled) {
+        box-shadow:
+            inset 5px 5px 10px rgba(0, 0, 0, .35),
+            inset -4px -4px 10px rgba(255, 255, 255, .08);
+        transform: translateY(1px);
+    }
+
+    button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+    }
+
+    button:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 18px;
+    }
+
+    .info {
+        background: var(--panel);
+        border-radius: 18px;
+        padding: 17px;
+        box-shadow:
+            7px 7px 17px var(--shadow1),
+            -5px -5px 15px var(--shadow2);
+    }
+
+    .label {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+    }
+
+    .value {
+        margin-top: 7px;
+        font-size: 16px;
+        font-weight: 650;
+    }
+
+    .history {
+        margin-top: 18px;
+        background: var(--panel);
+        border-radius: 18px;
+        padding: 17px;
+        box-shadow:
+            7px 7px 17px var(--shadow1),
+            -5px -5px 15px var(--shadow2);
+    }
+
+    .history-title {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        margin-bottom: 10px;
+    }
+
+    #history {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+    }
+
+    .history-item {
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: var(--panel2);
+        font-size: 13px;
+    }
+
+    .history-item span {
+        color: var(--muted);
+        margin-right: 7px;
+    }
+
+    @media (max-width: 700px) {
+        body {
+            padding: 14px;
+        }
+
+        header {
+            align-items: flex-start;
+        }
+
+        .info-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .camera-card {
+            aspect-ratio: 4 / 3;
+        }
+    }
+</style>
+</head>
+
+<body>
+<div class="app">
+
+    <header>
+        <div class="brand">
+            <div class="logo">◉</div>
+            <div>
+                <h1>HELEN</h1>
+                <div class="subtitle">Human-Centric Enhanced Language &amp; Environmental Navigation</div>
+            </div>
+        </div>
+
+        <div class="status">
+            <div id="statusDot" class="dot"></div>
+            <span id="statusText">Disconnected</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="camera-card">
+            <video id="video" autoplay playsinline muted></video>
+
+            <div class="analyzed-frame-wrap">
+                <img id="analyzedFrame" class="analyzed-frame" alt="Last analyzed frame" />
+                <div id="analyzedAge" class="analyzed-age"></div>
+            </div>
+
+            <div class="camera-overlay">
+                <div id="result" class="result">
+                    Press Start Camera
+                </div>
+                <div id="meta" class="meta">
+                    Gemma 4 12B · local processing
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="startButton">Start Camera</button>
+            <button id="stopButton" class="secondary" disabled>
+                Stop
+            </button>
+            <button id="voiceButton" class="secondary">
+                Voice: On
+            </button>
+            <button id="testVoiceButton" class="secondary">
+                Test Voice
+            </button>
+        </div>
+
+        <div class="info-grid">
+            <div class="info">
+                <div class="label">Vision model</div>
+                <div class="value">Gemma 4 12B</div>
+            </div>
+
+            <div class="info">
+                <div class="label">Processing</div>
+                <div class="value">Local / Ollama</div>
+            </div>
+
+            <div class="info">
+                <div class="label">Voice</div>
+                <div class="value">Local TTS</div>
+            </div>
+        </div>
+
+        <div class="history">
+            <div class="history-title">Recent spoken results</div>
+            <div id="history"></div>
+        </div>
+    </main>
+</div>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const result = document.getElementById("result");
+const meta = document.getElementById("meta");
+const history = document.getElementById("history");
+
+const startButton = document.getElementById("startButton");
+const stopButton = document.getElementById("stopButton");
+const voiceButton = document.getElementById("voiceButton");
+const testVoiceButton = document.getElementById("testVoiceButton");
+
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+
+let stream = null;
+let socket = null;
+let running = false;
+
+const JPEG_QUALITY = 0.75;
+
+function setStatus(text, ok = false) {
+    statusText.textContent = text;
+    statusDot.classList.toggle("ok", ok);
+}
+
+if ("speechSynthesis" in window) {
+    // Voices load asynchronously in some browsers (empty on first
+    // call), so clear our cache once they're actually ready.
+    window.speechSynthesis.onvoiceschanged = () => {
+        cachedLocalVoice = null;
+    };
+}
+
+let voiceEnabled = true;
+let speechUnlocked = false;
+let speechKeepAlive = null;
+
+function primeSpeechSynthesis() {
+    // Mobile Safari (and some Android browsers) only allow
+    // speechSynthesis.speak() to produce sound if it's called directly
+    // inside a real user gesture (a click). Our actual speech happens
+    // later, async, inside a websocket message handler — which does
+    // NOT count as a user gesture on those browsers, so it fails
+    // silently with no error at all. Speaking one silent/near-silent
+    // utterance directly inside the button click "unlocks" the API for
+    // the rest of the session.
+    if (!("speechSynthesis" in window) || speechUnlocked) {
+        return;
+    }
+
+    const primer = new SpeechSynthesisUtterance(" ");
+    primer.volume = 0;
+    window.speechSynthesis.speak(primer);
+    speechUnlocked = true;
+
+    // Chrome has a long-standing bug where speechSynthesis silently
+    // goes into a stuck "paused" state after ~15s of inactivity or
+    // when the tab loses focus. Nudging resume() periodically works
+    // around it.
+    if (speechKeepAlive) {
+        clearInterval(speechKeepAlive);
+    }
+    speechKeepAlive = setInterval(() => {
+        if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+        }
+    }, 5000);
+}
+
+let cachedLocalVoice = null;
+let voicesLoggedOnce = false;
+
+function pickLocalVoice() {
+    if (!("speechSynthesis" in window)) {
+        return null;
+    }
+
+    const voices = window.speechSynthesis.getVoices();
+
+    if (!voicesLoggedOnce && voices.length > 0) {
+        voicesLoggedOnce = true;
+        console.log(
+            "Voices available:",
+            voices.map(v => `${v.name} (${v.lang}) local=${v.localService}`)
+        );
+    }
+
+    // Network voices (localService === false, e.g. Chrome's Google
+    // voices) require an internet connection and fail with
+    // "synthesis-failed" if it's unavailable. Prefer a local voice
+    // when one exists so this works fully offline.
+    const localEnglish = voices.find(
+        v => v.localService && v.lang.startsWith("en")
+    );
+    const anyLocal = voices.find(v => v.localService);
+
+    return localEnglish || anyLocal || null;
+}
+
+function applyPreferredVoice(utterance) {
+    if (cachedLocalVoice) {
+        utterance.voice = cachedLocalVoice;
+        return;
+    }
+
+    const voice = pickLocalVoice();
+    if (voice) {
+        cachedLocalVoice = voice;
+        utterance.voice = voice;
+    }
+    // If no local voice is found, leave utterance.voice unset — the
+    // browser will fall back to its default (which may be a network
+    // voice and may fail offline; the onerror handler reports this).
+}
+
+function speakText(text) {
+    if (!voiceEnabled || !text) {
+        return;
+    }
+
+    if (!("speechSynthesis" in window)) {
+        console.warn("speechSynthesis not supported in this browser");
+        return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.15;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    applyPreferredVoice(utterance);
+
+    utterance.onerror = (event) => {
+        console.error("Speech synthesis error:", event.error);
+        if (event.error === "synthesis-failed" || event.error === "network") {
+            console.warn(
+                "No working offline voice found for the browser's speech " +
+                "engine. This app now uses server-side speech (pyttsx3) " +
+                "instead, so this only affects the Test Voice button."
+            );
+        }
+    };
+
+    // speechSynthesis queues automatically if something is already
+    // speaking, so no manual queue is needed here.
+    window.speechSynthesis.speak(utterance);
+}
+
+function addHistory(text) {
+    const item = document.createElement("div");
+    item.className = "history-item";
+
+    const time = new Date().toLocaleTimeString();
+    item.innerHTML =
+        `<span>${time}</span>${escapeHtml(text)}`;
+
+    history.prepend(item);
+
+    while (history.children.length > 8) {
+        history.removeChild(history.lastChild);
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function connectSocket() {
+    return new Promise((resolve, reject) => {
+        const protocol =
+            location.protocol === "https:" ? "wss:" : "ws:";
+
+        socket = new WebSocket(
+            `${protocol}//${location.host}/ws`
+        );
+
+        socket.binaryType = "arraybuffer";
+
+        socket.onopen = () => {
+            setStatus("Connected", true);
+            resolve();
+        };
+
+        socket.onerror = () => {
+            reject(new Error("WebSocket connection failed"));
+        };
+
+        socket.onclose = () => {
+            if (running) {
+                setStatus("Server disconnected");
+            }
+        };
+
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.type === "status") {
+                setStatus(data.message, true);
+            }
+
+            if (data.type === "result") {
+                result.textContent = data.text;
+                meta.textContent =
+                    `Gemma ${data.latency}s · local processing`;
+
+                if (pendingFrameDataURL) {
+                    analyzedFrameImg.src = pendingFrameDataURL;
+                    analyzedFrameImg.classList.add("visible");
+                }
+                lastResultAt = Date.now();
+                awaitingResult = false;
+                captureAndSend();
+            }
+
+            if (data.type === "speech") {
+                addHistory(data.text);
+                // Speech is now handled server-side via pyttsx3
+                // (confirmed working with espeak-ng + alsa-utils).
+                // Not calling speakText() here avoids two voices
+                // (server + browser) overlapping on the same machine.
+                // The "Test Voice" button still exercises browser
+                // speech directly if you want to compare/debug it.
+            }
+
+            if (data.type === "busy") {
+                meta.textContent =
+                    "Gemma is still processing the previous frame…";
+                // BUGFIX: this used to leave awaitingResult stuck at
+                // true forever, since nothing else ever cleared it —
+                // the client would silently stop analyzing for the
+                // rest of the session. Clear it and retry shortly.
+                awaitingResult = false;
+                setTimeout(captureAndSend, RETRY_DELAY_BUSY);
+            }
+
+            if (data.type === "error") {
+                result.textContent = data.message;
+                meta.textContent = "Error";
+                setStatus("Error");
+                awaitingResult = false;
+                setTimeout(captureAndSend, RETRY_DELAY_ERROR);
+            }
+        };
+    });
+}
+
+const analyzedFrameImg = document.getElementById("analyzedFrame");
+const analyzedAgeEl = document.getElementById("analyzedAge");
+
+let pendingFrameDataURL = null;
+let awaitingResult = false;
+let lastResultAt = 0;
+let ageTickHandle = null;
+
+// How long to back off before retrying after the server was busy or
+// errored, so a stuck/misbehaving server can't spin the client in a
+// tight loop. This is NOT used on the happy path — a normal result
+// triggers the next capture immediately, with no artificial delay.
+const RETRY_DELAY_BUSY = 150;
+const RETRY_DELAY_ERROR = 500;
+
+function captureFrame() {
+    if (!video.videoWidth || !video.videoHeight) {
+        return null;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d", {
+        alpha: false
+    });
+
+    // The CSS mirrors the preview. The actual image is intentionally
+    // not mirrored because Gemma should see the real scene orientation.
+    ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    // A lower-quality thumbnail purely for the "this is what was
+    // analyzed" preview box — kept separate from the full-quality
+    // blob sent to the server.
+    pendingFrameDataURL = canvas.toDataURL("image/jpeg", 0.5);
+
+    return new Promise(resolve => {
+        canvas.toBlob(
+            blob => resolve(blob),
+            "image/jpeg",
+            JPEG_QUALITY
+        );
+    });
+}
+
+function startAgeTicker() {
+    if (ageTickHandle) {
+        return;
+    }
+
+    ageTickHandle = setInterval(() => {
+        if (!lastResultAt) {
+            analyzedAgeEl.textContent = "";
+            return;
+        }
+
+        const seconds = (Date.now() - lastResultAt) / 1000;
+        analyzedAgeEl.textContent = `analyzed ${seconds.toFixed(1)}s ago`;
+    }, 200);
+}
+
+function stopAgeTicker() {
+    if (ageTickHandle) {
+        clearInterval(ageTickHandle);
+        ageTickHandle = null;
+    }
+    analyzedAgeEl.textContent = "";
+}
+
+// Event-driven capture: send one frame, then wait for that frame's
+// result/busy/error before capturing the next one. This is what
+// keeps the analyzed frame as close as possible to "right now" on
+// the video feed — there is no fixed interval imposed on top of the
+// actual round-trip time, so the next capture always happens the
+// instant the previous one finishes, not on a timer.
+async function captureAndSend() {
+    if (!running) {
+        return;
+    }
+
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setTimeout(captureAndSend, 500);
+        return;
+    }
+
+    // Guards against a capture already in flight (e.g. this got
+    // called again before the in-flight one resolved) — should not
+    // normally happen since every call site awaits a response first,
+    // but keeps the invariant "one frame in flight at a time" solid.
+    if (awaitingResult) {
+        return;
+    }
+
+    const frame = await captureFrame();
+
+    if (!frame) {
+        // Video not ready yet (e.g. dimensions not available on the
+        // very first tick) — retry shortly rather than waiting on a
+        // fixed interval.
+        setTimeout(captureAndSend, 100);
+        return;
+    }
+
+    try {
+        const buffer = await frame.arrayBuffer();
+        awaitingResult = true;
+        socket.send(buffer);
+    } catch (error) {
+        console.error(error);
+        awaitingResult = false;
+        setTimeout(captureAndSend, RETRY_DELAY_ERROR);
+    }
+}
+
+function cameraUnavailableReason() {
+    // getUserMedia is only exposed in "secure contexts": https, or
+    // http://localhost. If this page was opened as e.g.
+    // http://192.168.x.x:8000 from a phone on the LAN, the browser
+    // hides the API entirely and the camera will look "broken" with
+    // no obvious error unless we check for this ourselves.
+    if (window.isSecureContext === false) {
+        return (
+            "Camera access is blocked because this page isn't loaded " +
+            "securely. Browsers only allow camera access over HTTPS " +
+            "or from http://localhost. Open this page as " +
+            "http://localhost:8000 on this machine, or serve it over " +
+            "HTTPS to use it from another device (e.g. a phone)."
+        );
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return "This browser does not support camera access (getUserMedia unavailable).";
+    }
+
+    return null;
+}
+
+async function startCamera() {
+    try {
+        startButton.disabled = true;
+
+        // Must happen synchronously inside this click handler to
+        // count as a user gesture on mobile browsers.
+        primeSpeechSynthesis();
+
+        const blockedReason = cameraUnavailableReason();
+        if (blockedReason) {
+            throw new Error(blockedReason);
+        }
+
+        setStatus("Requesting camera…");
+
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                // Prefer the rear camera since this app looks at the
+                // world in front of the user, not the user themselves.
+                // "ideal" (not "exact") so it still falls back
+                // gracefully on laptops with only a front camera.
+                facingMode: {
+                    ideal: "environment"
+                },
+                width: {
+                    ideal: 1280
+                },
+                height: {
+                    ideal: 720
+                }
+            },
+            audio: false
+        });
+
+        video.srcObject = stream;
+
+        await video.play();
+
+        await connectSocket();
+
+        running = true;
+
+        stopButton.disabled = false;
+
+        result.textContent = "Looking…";
+
+        captureAndSend();
+        startAgeTicker();
+
+    } catch (error) {
+        console.error(error);
+
+        let message = error.message || "Could not start camera or connect to server.";
+
+        // Give a plain-English reason for the most common
+        // getUserMedia failures instead of a raw error name.
+        if (error.name === "NotAllowedError") {
+            message = "Camera permission was denied. Allow camera access for this site and try again.";
+        } else if (error.name === "NotFoundError") {
+            message = "No camera was found on this device.";
+        } else if (error.name === "NotReadableError") {
+            message = "The camera is already in use by another app.";
+        }
+
+        result.textContent = message;
+
+        setStatus(message);
+
+        startButton.disabled = false;
+        stopButton.disabled = true;
+    }
+}
+
+function stopCamera() {
+    running = false;
+    awaitingResult = false;
+    pendingFrameDataURL = null;
+    lastResultAt = 0;
+
+    stopAgeTicker();
+    analyzedFrameImg.classList.remove("visible");
+    analyzedFrameImg.removeAttribute("src");
+
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+
+    if (socket) {
+        socket.close();
+        socket = null;
+    }
+
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+
+    video.srcObject = null;
+
+    setStatus("Stopped");
+
+    result.textContent = "Camera stopped";
+    meta.textContent = "Press Start Camera to continue";
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+}
+
+startButton.addEventListener(
+    "click",
+    startCamera
+);
+
+stopButton.addEventListener(
+    "click",
+    stopCamera
+);
+
+voiceButton.addEventListener("click", () => {
+    voiceEnabled = !voiceEnabled;
+    voiceButton.textContent = voiceEnabled ? "Voice: On" : "Voice: Off";
+
+    if (!voiceEnabled && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+});
+
+testVoiceButton.addEventListener("click", () => {
+    if (!("speechSynthesis" in window)) {
+        alert("This browser does not support speech synthesis at all.");
+        return;
+    }
+
+    console.log(
+        "Available voices:",
+        window.speechSynthesis.getVoices().length
+    );
+
+    // Called directly inside this click, so it works even before
+    // primeSpeechSynthesis() has run.
+    const utterance = new SpeechSynthesisUtterance(
+        "Voice test. If you can hear this, speech output is working."
+    );
+    applyPreferredVoice(utterance);
+
+    utterance.onerror = (event) => {
+        if (event.error === "synthesis-failed" || event.error === "network") {
+            alert(
+                "The browser's own speech engine failed (this is just " +
+                "the diagnostic Test Voice button). Real-time voice " +
+                "output for the app runs server-side via pyttsx3 " +
+                "instead, so this doesn't affect actual usage."
+            );
+        } else {
+            alert("Speech synthesis error: " + event.error);
+        }
+    };
+
+    utterance.onend = () => {
+        console.log("Test utterance finished speaking.");
+    };
+
+    window.speechSynthesis.speak(utterance);
+});
+
+window.addEventListener(
+    "beforeunload",
+    stopCamera
+);
+</script>
+
+</body>
+</html>
